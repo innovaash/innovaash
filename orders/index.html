@@ -10,7 +10,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif;padding-bottom:90px}
 .w{max-width:600px;margin:0 auto;padding:16px}h1{font-size:22px;margin:6px 0}.mu{color:var(--mu);font-size:14px}
 .c{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
-input,textarea,select{width:100%;padding:11px;margin:4px 0 8px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:.55}input,textarea,select{width:100%;padding:11px;margin:4px 0 8px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
 label{font-size:13px;font-weight:600;color:var(--mu)}
 .b{display:block;width:100%;text-align:center;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
 .b.s{display:inline-block;width:auto;padding:6px 10px;font-size:13px;margin:3px 3px 0 0}.b.g{background:var(--bd);color:var(--tx)}.b.r{background:#d33}
@@ -26,8 +26,8 @@ label{font-size:13px;font-weight:600;color:var(--mu)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ===== PASTE YOUR KEYS HERE ===== */
-var SUPABASE_URL="https://dwrinytyqplhwhbxdbfb.supabase.co";
-var SUPABASE_KEY="sb_publishable_keh2F5oTD56YCAcaRtcPNg_wIM9JGPT";
+var SUPABASE_URL="PASTE_PROJECT_URL";
+var SUPABASE_KEY="PASTE_ANON_KEY";
 /* ================================ */
 var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 var A=document.getElementById("app"),slug=new URLSearchParams(location.search).get("shop");
@@ -50,7 +50,7 @@ function drawStore(){
   A.innerHTML='<h1>'+e(s.name)+'</h1><div class="mu">'+e(s.details)+'</div><div class="mu">'+e(s.address)+(s.hours?' · '+e(s.hours):'')+'</div>'+
   S.items.map(function(x){var q=S.cart[x.id]||0;return '<div class="c r2"><div class="em">'+e(x.emoji||"🛍️")+'</div><div class="gr"><b>'+e(x.name)+'</b><div class="pr">₹'+x.price+'</div>'+(x.advance_only?'<span class="tag">Advance payment needed</span>':'')+'</div>'+
   (x.sold_out?'<span class="mu">Sold out</span>':'<div class="q">'+(q?'<button onclick="ch(\''+x.id+'\',-1)">−</button> <b>'+q+'</b> <button onclick="ch(\''+x.id+'\',1)">+</button>':'<button class="b s" onclick="ch(\''+x.id+'\',1)">Add</button>')+'</div>')+'</div>'}).join("")+
-  '<div class="c"><label>Your name</label><input id="cn"><label>Phone (10 digits)</label><input id="cp" inputmode="numeric" maxlength="10"><label>Address / note</label><textarea id="ca" rows="2"></textarea>'+
+  '<div class="c"><label>Your name</label><input id="cn" placeholder="e.g. Priya"><label>Phone (10 digits)</label><input id="cp" inputmode="numeric" maxlength="10" placeholder="10-digit mobile number"><label>Address / note</label><textarea id="ca" rows="2" placeholder="House no, street, area, landmark. Delivery time if any."></textarea>'+
   (adv?'<div class="mu">Your cart has items that need advance payment (UPI). You will see the payment option after placing the order.</div>':'')+
   '<div class="mu">Made-to-order items are non-refundable once confirmed.</div><div id="er" class="err"></div></div>'+
   '<div class="bar"><button class="b" onclick="place()">'+(t[1]?'Place order · '+t[1]+' items · ₹'+t[0]:'Add items to order')+'</button></div>';
@@ -91,8 +91,8 @@ async function auth(m){
   var f={email:v("em"),password:v("pw")},r=m=="in"?await sb.auth.signInWithPassword(f):await sb.auth.signUp(f);
   if(r.error){document.getElementById("er").textContent=r.error.message;return}owner();
 }
-function sf(s){s=s||{};return '<label>Shop name</label><input id="sn" value="'+e(s.name)+'"><label>Shop link name (letters/numbers, no spaces)</label><input id="sl" value="'+e(s.slug)+'"'+(s.slug?' disabled':'')+'><label>Details</label><textarea id="sd" rows="2">'+e(s.details)+'</textarea><label>Address</label><input id="sa" value="'+e(s.address)+'"><label>Opening hours</label><input id="sh" value="'+e(s.hours)+'"><label>WhatsApp number with country code</label><input id="sw" value="'+e(s.whatsapp)+'" placeholder="919876543210"><label>UPI ID for advance payments</label><input id="su" value="'+e(s.upi)+'" placeholder="name@upi"><div id="er" class="err"></div>'}
-function setup(){A.innerHTML='<h1>Set up your shop</h1><div class="c">'+sf()+'<button class="b" onclick="saveShop()">Create shop</button></div>'}
+function sf(s){s=s||{};return '<label>Shop name</label><input id="sn" placeholder="e.g. Deepa’s Home Bakery" value="'+e(s.name)+'"><label>Shop link name (letters/numbers, no spaces)</label><input id="sl" placeholder="e.g. deepabakery (letters and numbers only)" value="'+e(s.slug)+'"'+(s.slug?' disabled':'')+'><label>Details</label><textarea id="sd" rows="2" placeholder="e.g. Fresh homemade cakes and snacks, made to order. Delivery in Udupi and Manipal.">'+e(s.details)+'</textarea><label>Address</label><input id="sa" placeholder="e.g. Near City Bus Stand, Udupi" value="'+e(s.address)+'"><label>Opening hours</label><input id="sh" placeholder="e.g. Mon–Sat, 9 AM – 8 PM" value="'+e(s.hours)+'"><label>WhatsApp number with country code</label><input id="sw" value="'+e(s.whatsapp)+'" placeholder="e.g. 919876543210 (91 + your 10-digit number)"><label>UPI ID for advance payments</label><input id="su" value="'+e(s.upi)+'" placeholder="e.g. deepa@okaxis"><div id="er" class="err"></div>'}
+function setup(){A.innerHTML='<h1>Set up your shop</h1><div class="mu">Fill in your shop details. The grey text shows an example of what to write.</div><div class="c">'+sf()+'<button class="b" onclick="saveShop()">Create shop</button></div>'}
 async function saveShop(){
   var u=(await sb.auth.getUser()).data.user,o={name:v("sn"),details:v("sd"),address:v("sa"),hours:v("sh"),whatsapp:v("sw"),upi:v("su")},r;
   if(!o.name||!o.whatsapp){document.getElementById("er").textContent="Name and WhatsApp are required.";return}
@@ -112,7 +112,7 @@ function draw(){
       (o.items||[]).map(function(i){return e(i.q+' x '+i.n)}).join(", ")+'<br><b>₹'+o.total+'</b> · '+e(o.customer_name)+' · <a href="tel:'+e(o.customer_phone)+'">'+e(o.customer_phone)+'</a><div class="mu">'+e(o.note)+'</div>'+
       ["Confirmed","Preparing","Delivered","Refused","Cancelled"].map(function(s){return '<button class="b s '+(s=="Refused"?'r':'g')+'" onclick="st(\''+o.id+'\',\''+s+'\')">'+s+'</button>'}).join("")+'</div>'}).join("");
   }else if(S.tab=="products"){
-    h='<div class="c"><b>Add product</b><input id="pe" placeholder="Emoji" maxlength="2"><input id="pn" placeholder="Name"><input id="pp" placeholder="Price ₹" inputmode="numeric"><label><input type="checkbox" id="pa" style="width:auto"> Advance payment needed</label><button class="b" onclick="addP()">Add</button></div>'+
+    h='<div class="c"><b>Add product</b><input id="pe" placeholder="Emoji e.g. 🍰" maxlength="2"><input id="pn" placeholder="Product name e.g. Chocolate cake (500 g)"><input id="pp" placeholder="Price in ₹ e.g. 550" inputmode="numeric"><label><input type="checkbox" id="pa" style="width:auto"> Advance payment needed</label><button class="b" onclick="addP()">Add</button></div>'+
     S.items.map(function(x){return '<div class="c r2"><div class="em">'+e(x.emoji||"🛍️")+'</div><div class="gr"><b>'+e(x.name)+'</b> ₹'+x.price+'<br>'+(x.sold_out?'<span class="tag">Sold out</span> ':'')+(x.advance_only?'<span class="tag">Advance</span>':'')+'</div><button class="b s g" onclick="so(\''+x.id+'\','+!x.sold_out+')">'+(x.sold_out?'In stock':'Sold out')+'</button><button class="b s r" onclick="dp(\''+x.id+'\')">×</button></div>'}).join("");
   }else{h='<div class="c"><b>Your shop link</b><div class="mu" style="word-break:break-all">'+e(link())+'</div><a class="b s" href="https://wa.me/?text='+encodeURIComponent("Order from "+S.shop.name+": "+link())+'">Share on WhatsApp</a></div><div class="c">'+sf(S.shop)+'<button class="b" onclick="saveShop()">Save</button></div><button class="b g" onclick="sb.auth.signOut().then(owner)">Logout</button>'}
   A.innerHTML='<h1>'+e(S.shop.name)+'</h1><div class="tabs">'+tb+'</div>'+h;
