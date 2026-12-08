@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Innovaash OrderKart</title> 
+<title>Innovaash OrderKart</title>
 <style>
 :root{--bg:#f6f7f4;--cd:#fff;--tx:#17211b;--mu:#6b7770;--ac:#128c4a;--bd:#e2e6e0}
 @media(prefers-color-scheme:dark){:root{--bg:#101512;--cd:#1a211d;--tx:#ecf1ed;--mu:#97a39b;--ac:#2fbf71;--bd:#2a332d}}
@@ -28,6 +28,7 @@ label{font-size:13px;font-weight:600;color:var(--mu)}
 /* ===== PASTE YOUR KEYS HERE ===== */
 var SUPABASE_URL="https://dwrinytyqplhwhbxdbfb.supabase.co";
 var SUPABASE_KEY="sb_publishable_keh2F5oTD56YCAcaRtcPNg_wIM9JGPT";
+var PRICE=499, PAY_UPI="PASTE_YOUR_UPI_ID", PAY_WA="91XXXXXXXXXX"; /* your UPI and WhatsApp for subscription payments */
 /* ================================ */
 var sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 var A=document.getElementById("app"),slug=new URLSearchParams(location.search).get("shop");
@@ -36,11 +37,33 @@ function e(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{
 function v(i){var x=document.getElementById(i);return x?x.value.trim():""}
 function link(){return location.origin+location.pathname+"?shop="+S.shop.slug}
 
+
+function plan(s){var n=new Date(),t=new Date(s.trial_ends),p=s.paid_until?new Date(s.paid_until):null,D=function(d){return Math.ceil((d-n)/864e5)};
+  if(p&&p>n)return{k:"Paid",d:D(p),u:p};if(t>n)return{k:"Trial",d:D(t),u:t};return{k:"Expired",d:0,u:p&&p>t?p:t}}
+function banner(s){var x=plan(s),f=x.u.toLocaleDateString();
+  if(x.k=="Trial")return '<div class="c">🎁 Free trial: <b>'+x.d+' days left</b> (till '+f+'). After that ₹'+PRICE+'/month.</div>';
+  if(x.k=="Paid")return '<div class="c">✅ Plan active till <b>'+f+'</b> ('+x.d+' days left)</div>';
+  return '<div class="c err">⛔ Your plan has ended, so your shop link is paused and customers cannot order. Pay ₹'+PRICE+' by UPI to <b>'+PAY_UPI+'</b> and send the screenshot on <a href="https://wa.me/'+PAY_WA+'">WhatsApp</a>.</div>'}
+async function admin(){
+  var u=(await sb.auth.getUser()).data.user;if(!u)return login();
+  var a=await sb.from("admins").select("user_id").eq("user_id",u.id).maybeSingle();
+  if(!a.data){A.innerHTML='<h1>No access</h1>';return}
+  var r=await sb.from("shops").select("*").order("created_at",{ascending:false}),L=r.data||[],c={Trial:0,Paid:0,Expired:0};
+  L.forEach(function(x){c[plan(x).k]++});
+  A.innerHTML='<h1>Admin</h1><div class="c r2" style="text-align:center"><div class="gr"><b>'+L.length+'</b><br><span class="mu">Total</span></div><div class="gr"><b>'+c.Trial+'</b><br><span class="mu">Free trial</span></div><div class="gr"><b>'+c.Paid+'</b><br><span class="mu">Paid</span></div><div class="gr"><b>'+c.Expired+'</b><br><span class="mu">Expired</span></div></div>'+
+  '<div class="c">Monthly income: <b>₹'+c.Paid*PRICE+'</b></div>'+
+  L.map(function(x){var p=plan(x),m="Hi, your OrderKart plan for "+x.name+" "+(p.k=="Expired"?"has ended":"ends on "+p.u.toLocaleDateString())+". To continue, pay ₹"+PRICE+" by UPI to "+PAY_UPI+" and send the screenshot. Thank you!";
+    return '<div class="c"><b>'+e(x.name)+'</b> <span class="tag">'+p.k+'</span><div class="mu">?shop='+e(x.slug)+' · '+e(x.whatsapp)+'<br>'+(p.k=="Paid"?"Paid till ":p.k=="Trial"?"Trial till ":"Ended ")+p.u.toLocaleDateString()+' ('+p.d+' days)</div>'+
+    '<button class="b s" onclick="pay(\''+x.id+'\')">Mark paid +30 days</button><a class="b s g" href="https://wa.me/'+x.whatsapp.replace(/\D/g,"")+'?text='+encodeURIComponent(m)+'">Remind</a></div>'}).join("");
+}
+async function pay(id){if(!confirm("Add 30 days paid?"))return;var r=await sb.rpc("admin_extend",{p_shop:id});if(r.error)alert(r.error.message);admin()}
+
 /* ---------- CUSTOMER STOREFRONT ---------- */
 async function store(){
   var r=await sb.from("shops").select("*").eq("slug",slug).maybeSingle();
   if(!r.data){A.innerHTML='<h1>Shop not found</h1>';return}
   S.shop=r.data;
+  if(plan(S.shop).k=="Expired"){A.innerHTML='<h1>'+e(S.shop.name)+'</h1><div class="c">This shop is not taking online orders right now. Please contact the shop on WhatsApp.</div><a class="b" href="https://wa.me/'+S.shop.whatsapp.replace(/\D/g,"")+'">Chat on WhatsApp</a>';return}
   var p=await sb.from("products").select("*").eq("shop_id",S.shop.id).order("name");
   S.items=p.data||[];drawStore();
 }
@@ -68,10 +91,10 @@ async function place(){
   var r=await sb.from("orders").insert({id:id,shop_id:S.shop.id,customer_name:v("cn"),customer_phone:ph,note:v("ca"),items:its,total:t[0]});
   if(r.error){er.textContent="Could not place order. Try again.";return}
   var m="Hi "+S.shop.name+", new order #"+id.slice(0,6).toUpperCase()+":\n"+lines.join("\n")+"\nTotal: ₹"+t[0]+"\nName: "+v("cn")+"\nPhone: "+ph+"\nAddress/Note: "+v("ca");
-  var up=S.shop.upi?"upi://pay?pa="+encodeURIComponent(S.shop.upi)+"&pn="+encodeURIComponent(S.shop.name)+"&am="+Math.ceil(t[0]*0.5)+"&cu=INR":"";
+  var up=S.shop.upi?"upi://pay?pa="+encodeURIComponent(S.shop.upi)+"&pn="+encodeURIComponent(S.shop.name)+"&am="+(adv?Math.ceil(t[0]*0.5):t[0])+"&cu=INR":"";
   A.innerHTML='<h1>Order placed ✅</h1><div class="c">Order #'+id.slice(0,6).toUpperCase()+'<br>Total ₹'+t[0]+'<div class="mu">The shop will call or message you to confirm.</div></div>'+
   '<a class="b" href="https://wa.me/'+S.shop.whatsapp.replace(/\D/g,"")+'?text='+encodeURIComponent(m)+'">Send order on WhatsApp</a>'+
-  (adv&&up?'<div class="c">Advance (50%) needed: ₹'+Math.ceil(t[0]*0.5)+'<br><a class="b" href="'+up+'">Pay advance by UPI</a></div>':'');
+  (up?'<div class="c">'+(adv?'Advance (50%) needed: ₹'+Math.ceil(t[0]*0.5):'Pay now (optional): ₹'+t[0])+'<br><a class="b" href="'+up+'">Pay by UPI</a><div class="mu">Open this on your phone. After paying, send the payment screenshot on WhatsApp.</div></div>':'');
   S.cart={};
 }
 
@@ -89,7 +112,7 @@ function login(){
 }
 async function auth(m){
   var f={email:v("em"),password:v("pw")},r=m=="in"?await sb.auth.signInWithPassword(f):await sb.auth.signUp(f);
-  if(r.error){document.getElementById("er").textContent=r.error.message;return}owner();
+  if(r.error){document.getElementById("er").textContent=r.error.message;return}if(new URLSearchParams(location.search).get("admin"))admin();else owner();
 }
 function sf(s){s=s||{};return '<label>Shop name</label><input id="sn" placeholder="e.g. Deepa’s Home Bakery" value="'+e(s.name)+'"><label>Shop link name (letters/numbers, no spaces)</label><input id="sl" placeholder="e.g. deepabakery (letters and numbers only)" value="'+e(s.slug)+'"'+(s.slug?' disabled':'')+'><label>Details</label><textarea id="sd" rows="2" placeholder="e.g. Fresh homemade cakes and snacks, made to order. Delivery in Udupi and Manipal.">'+e(s.details)+'</textarea><label>Address</label><input id="sa" placeholder="e.g. Near City Bus Stand, Udupi" value="'+e(s.address)+'"><label>Opening hours</label><input id="sh" placeholder="e.g. Mon–Sat, 9 AM – 8 PM" value="'+e(s.hours)+'"><label>WhatsApp number with country code</label><input id="sw" value="'+e(s.whatsapp)+'" placeholder="e.g. 919876543210 (91 + your 10-digit number)"><label>UPI ID for advance payments</label><input id="su" value="'+e(s.upi)+'" placeholder="e.g. deepa@okaxis"><div id="er" class="err"></div>'}
 function setup(){A.innerHTML='<h1>Set up your shop</h1><div class="mu">Fill in your shop details. The grey text shows an example of what to write.</div><div class="c">'+sf()+'<button class="b" onclick="saveShop()">Create shop</button></div>'}
@@ -115,15 +138,19 @@ function draw(){
     h='<div class="c"><b>Add product</b><input id="pe" placeholder="Emoji e.g. 🍰" maxlength="2"><input id="pn" placeholder="Product name e.g. Chocolate cake (500 g)"><input id="pp" placeholder="Price in ₹ e.g. 550" inputmode="numeric"><label><input type="checkbox" id="pa" style="width:auto"> Advance payment needed</label><button class="b" onclick="addP()">Add</button></div>'+
     S.items.map(function(x){return '<div class="c r2"><div class="em">'+e(x.emoji||"🛍️")+'</div><div class="gr"><b>'+e(x.name)+'</b> ₹'+x.price+'<br>'+(x.sold_out?'<span class="tag">Sold out</span> ':'')+(x.advance_only?'<span class="tag">Advance</span>':'')+'</div><button class="b s g" onclick="so(\''+x.id+'\','+!x.sold_out+')">'+(x.sold_out?'In stock':'Sold out')+'</button><button class="b s r" onclick="dp(\''+x.id+'\')">×</button></div>'}).join("");
   }else{h='<div class="c"><b>Your shop link</b><div class="mu" style="word-break:break-all">'+e(link())+'</div><a class="b s" href="https://wa.me/?text='+encodeURIComponent("Order from "+S.shop.name+": "+link())+'">Share on WhatsApp</a></div><div class="c">'+sf(S.shop)+'<button class="b" onclick="saveShop()">Save</button></div><button class="b g" onclick="sb.auth.signOut().then(owner)">Logout</button>'}
-  A.innerHTML='<h1>'+e(S.shop.name)+'</h1><div class="tabs">'+tb+'</div>'+h;
+  A.innerHTML='<h1>'+e(S.shop.name)+'</h1>'+banner(S.shop)+'<div class="tabs">'+tb+'</div>'+h;
 }
-async function st(id,s){await sb.from("orders").update({status:s}).eq("id",id);dash()}
+async function st(id,s){
+  var o=S.orders.find(function(x){return x.id==id}),n=o?o.customer_name:"",no=o?"#"+o.id.slice(0,6).toUpperCase():"",sh=S.shop.name,u=S.shop.upi?" You can pay by UPI to "+S.shop.upi+" and send the screenshot here.":"";
+  var M={Confirmed:"Hi "+n+", your order "+no+" from "+sh+" (₹"+(o&&o.total)+") is confirmed."+u+" Thank you!",Preparing:"Hi "+n+", your order "+no+" from "+sh+" is being prepared.",Delivered:"Hi "+n+", your order "+no+" from "+sh+" has been delivered. Thank you, please order again!",Cancelled:"Hi "+n+", sorry, your order "+no+" from "+sh+" has been cancelled. Please contact us for details."};
+  if(o&&M[s]){var ph=o.customer_phone.replace(/\D/g,"");if(ph.length==10)ph="91"+ph;window.open("https://wa.me/"+ph+"?text="+encodeURIComponent(M[s]),"_blank")}
+  await sb.from("orders").update({status:s}).eq("id",id);dash()}
 async function addP(){var n=v("pn"),p=parseInt(v("pp"),10);if(!n||!p)return;await sb.from("products").insert({shop_id:S.shop.id,emoji:v("pe"),name:n,price:p,advance_only:document.getElementById("pa").checked});dash()}
 async function so(id,f){await sb.from("products").update({sold_out:f}).eq("id",id);dash()}
 async function dp(id){if(confirm("Delete this product?")){await sb.from("products").delete().eq("id",id);dash()}}
 
 if(SUPABASE_URL.indexOf("PASTE")==0)A.innerHTML='<h1>Add your Supabase keys</h1><div class="mu">Open index.html and paste the Project URL and anon key at the top.</div>';
-else if(slug)store();else owner();
+else if(slug)store();else if(new URLSearchParams(location.search).get("admin"))admin();else owner();
 </script>
 </body>
 </html>
